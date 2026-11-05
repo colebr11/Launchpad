@@ -1,13 +1,14 @@
 import { router, Stack } from 'expo-router';
 import { Pressable, Text } from 'react-native';
 
+/** @param {{ tintColor?: import('react-native').ColorValue }} props */
 function LaunchpadTitle({ tintColor }) {
   return <Text numberOfLines={1} style={{ color: tintColor, fontSize: 17, fontWeight: '600' }}>Launchpad</Text>;
 }
 
 export default function RootLayout() {
   return (
-    <Stack screenOptions={{ headerBackButtonDisplayMode: 'default', headerBackTitleStyle: { fontSize: 14 } }}>
+    <Stack id="Launchpad" screenOptions={{ headerBackButtonDisplayMode: 'default', headerBackTitleStyle: { fontSize: 14 } }}>
       <Stack.Screen name="index" options={{ title: 'Home', headerShown: false }} />
       <Stack.Screen name="applications" options={{
         title: 'Applications',

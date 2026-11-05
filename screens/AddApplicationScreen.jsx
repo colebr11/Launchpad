@@ -1,11 +1,13 @@
+import defaultCompanyImage from '../assets/images/default-company.png';
 import { useState } from 'react';
-import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Image, Keyboard, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { Link, router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import FormIcon from '../components/FormIcon';
 import { saveApplication, updateApplication } from '../utils/storage';
-import { isValidImageUrl } from '../utils/imageUrl';
+import * as ImagePicker from 'expo-image-picker';
+import { discardLogo, logoUri, storePickedLogo } from '../utils/companyLogo';
 import { statuses } from '../utils/applicationOptions';
 
 export default function AddApplicationScreen({ initialApplication = null }) {
@@ -15,6 +17,9 @@ export default function AddApplicationScreen({ initialApplication = null }) {
   const [date, setDate] = useState(() => initialApplication ? new Date(initialApplication.date) : new Date());
   const [status, setStatus] = useState(initialApplication?.status ?? 'Applied');
   const [imageUrl, setImageUrl] = useState(initialApplication?.imageUrl ?? '');
+  const [picked, setPicked] = useState(null);
+  const [previewFailed, setPreviewFailed] = useState(false);
+  const preview = picked?.uri ?? logoUri(imageUrl);
   const [notes, setNotes] = useState(initialApplication?.notes ?? '');
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [showStatuses, setShowStatuses] = useState(false);
@@ -22,19 +27,40 @@ export default function AddApplicationScreen({ initialApplication = null }) {
 
   const formattedDate = date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 
+  async function chooseLogo() {
+    Keyboard.dismiss();
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        quality: 0.8,
+        base64: Platform.OS === 'web',
+      });
+      if (!result.canceled) {
+        setPicked(result.assets[0]);
+        setPreviewFailed(false);
+      }
+    } catch {
+      Alert.alert('Could not open photos', 'Please try choosing the image again.');
+    }
+  }
+
+  function removeLogo() {
+    setPicked(null);
+    setImageUrl('');
+    setPreviewFailed(false);
+  }
+
   async function handleSave() {
     if (saving) return;
     if (!company.trim() || !position.trim()) {
       Alert.alert('Missing information', 'Please enter the company name and position title.');
       return;
     }
-    if (!isValidImageUrl(imageUrl)) {
-      Alert.alert('Invalid logo URL', 'Enter a valid HTTPS image URL, or leave the field blank.');
-      return;
-    }
     setSaving(true);
+    let newLogo;
     try {
-      const fields = { company: company.trim(), position: position.trim(), date: date.toISOString(), status, notes: notes.trim(), imageUrl: imageUrl.trim() };
+      if (picked) newLogo = await storePickedLogo(picked);
+      const fields = { company: company.trim(), position: position.trim(), date: date.toISOString(), status, notes: notes.trim(), imageUrl: newLogo ?? imageUrl };
       if (editing) {
         await updateApplication(initialApplication.id, fields);
         router.back();
@@ -43,9 +69,10 @@ export default function AddApplicationScreen({ initialApplication = null }) {
       await saveApplication({ id: Date.now().toString(), ...fields });
       Alert.alert('Application saved', `${company.trim()} was added to your applications.`, [
         { text: 'View applications', onPress: () => router.replace('/applications') },
-        { text: 'Add another', onPress: () => { setCompany(''); setPosition(''); setDate(new Date()); setStatus('Applied'); setNotes(''); setImageUrl(''); } },
+        { text: 'Add another', onPress: () => { setCompany(''); setPosition(''); setDate(new Date()); setStatus('Applied'); setNotes(''); removeLogo(); } },
       ]);
     } catch {
+      if (newLogo) discardLogo(newLogo);
       Alert.alert('Could not save', 'Please try again. Your application has not been saved.');
     } finally {
       setSaving(false);
@@ -54,7 +81,12 @@ export default function AddApplicationScreen({ initialApplication = null }) {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['left', 'right']}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        style={{ flex: 1 }}
+        automaticallyAdjustKeyboardInsets
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+      >
         <View style={styles.heading}>
           <View style={styles.headingText}><Text style={styles.title}>{editing ? 'Edit Application' : 'Add Application'}</Text><Text style={styles.subtitle}>{editing ? 'Update your details, then save your changes.' : 'Enter the details of your job application.'}</Text></View>
           {!editing && <View accessible={false} style={styles.headingMark}>
@@ -85,9 +117,17 @@ export default function AddApplicationScreen({ initialApplication = null }) {
           <FieldLabel label="Notes (Optional)" />
           <View style={styles.notesField}><View style={styles.notesIcon}><FormIcon name="document" /></View><TextInput value={notes} onChangeText={setNotes} placeholder="e.g. Applied through company website, referred by..., etc." placeholderTextColor="#8995A5" style={styles.notes} multiline textAlignVertical="top" /></View>
 
-          <FieldLabel label="Company Logo URL (Optional)" />
-          <InputWithIcon icon="building" value={imageUrl} onChangeText={setImageUrl} placeholder="https://example.com/logo.png" accessibilityLabel="Company logo URL, optional" keyboardType="url" autoCapitalize="none" autoCorrect={false} underlineColorAndroid="transparent" />
-          <Text style={styles.logoHelp}>Use a direct HTTPS image link, or leave blank for the default image.</Text>
+          <FieldLabel label="Company Logo (Optional)" />
+          <View style={styles.logoRow}>
+            <Image source={preview && !previewFailed ? { uri: preview } : defaultCompanyImage}
+              onError={() => setPreviewFailed(true)} resizeMode="contain" style={styles.logoPreview} />
+            <Pressable accessibilityRole="button" disabled={saving} onPress={chooseLogo} style={styles.logoAction}>
+              <Text style={styles.selectedStatus}>{preview ? 'Change logo' : 'Choose logo'}</Text>
+            </Pressable>
+            {Boolean(preview) && <Pressable accessibilityRole="button" accessibilityLabel="Remove logo" disabled={saving} onPress={removeLogo} style={styles.logoAction}>
+              <Text style={styles.removeText}>Remove</Text>
+            </Pressable>}
+          </View>
 
           <Pressable onPress={handleSave} disabled={saving} style={[styles.saveButton, saving && styles.disabledButton]}>
             <Text style={styles.saveLabel}>{saving ? 'Saving…' : editing ? 'Save Changes' : 'Save Application'}</Text>
@@ -137,7 +177,10 @@ const styles = StyleSheet.create({
   notesField: { flexGrow: 1, alignItems: 'flex-start', borderColor: '#E2E7ED', borderRadius: 10, borderWidth: 1.5, flexDirection: 'row', minHeight: 112, paddingHorizontal: 12, paddingTop: 10, backgroundColor: '#FCFCFD' },
   notesIcon: { marginRight: 10, marginTop: 2 },
   notes: { color: '#26384A', flex: 1, fontSize: 15, minHeight: 78, paddingTop: 2 },
-  logoHelp: { color: '#687A94', fontSize: 12, lineHeight: 18, marginTop: 6 },
+  logoRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
+  logoPreview: { width: 46, height: 46, borderRadius: 10, backgroundColor: '#FFF8F0' },
+  logoAction: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 },
+  removeText: { color: '#B42323', fontWeight: '600' },
   saveButton: { alignItems: 'center', backgroundColor: '#1769D2', borderRadius: 11, justifyContent: 'center', marginTop: 20, minHeight: 54 },
   saveLabel: { color: '#FFFFFF', fontSize: 16, fontWeight: '700' },
   disabledButton: { opacity: 0.65 },

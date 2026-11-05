@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Button, FlatList, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Link, useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import FormIcon from '../components/FormIcon';
@@ -49,6 +49,8 @@ export default function ApplicationsScreen() {
 
     loadApplications();
     return () => { active = false; };
+    // The retry counter deliberately re-runs this focus effect after a failed read.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [retry]));
 
   async function handleLoadSamples() {
@@ -154,9 +156,7 @@ export default function ApplicationsScreen() {
               <>
                 <Text style={styles.emptyTitle}>Could not load applications</Text>
                 <Text style={styles.message}>Please try again.</Text>
-                <Pressable accessibilityRole="button" onPress={() => setRetry((value) => value + 1)} style={styles.actionButton}>
-                  <Text style={styles.actionText}>Try again</Text>
-                </Pressable>
+                <Button title="Try again" color="#1769D2" onPress={() => setRetry((value) => value + 1)} />
               </>
             ) : applications.length > 0 ? (
               <>

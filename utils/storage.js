@@ -1,5 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+import { discardLogo } from './companyLogo';
+
 const APPLICATIONS_KEY = 'launchpad.applications';
 let pendingWrite = Promise.resolve();
 
@@ -9,6 +11,10 @@ function mutateApplications(change) {
     const applications = await getApplications();
     const updated = change(applications);
     await AsyncStorage.setItem(APPLICATIONS_KEY, JSON.stringify(updated));
+    const retained = new Set(updated.map((record) => record.imageUrl));
+    for (const record of applications) {
+      if (record.imageUrl && !retained.has(record.imageUrl)) discardLogo(record.imageUrl);
+    }
     return updated;
   });
   pendingWrite = operation.catch(() => {});

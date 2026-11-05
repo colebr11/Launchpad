@@ -28,6 +28,8 @@ export default function ApplicationDetailsScreen({ id }) {
       if (active) setLoading(false);
     });
     return () => { active = false; };
+    // The retry counter deliberately re-runs this focus effect after a failed read.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, retry]));
 
   async function changeStatus(status) {

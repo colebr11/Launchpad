@@ -8,7 +8,7 @@ Launchpad is a mobile job application tracker built with React Native and Expo. 
 - **Application tracking:** Save a company name, position, application date, status, and optional notes.
 - **Search, filter, and sort:** Search by company or position, filter by status, and sort by recently added, application date, or status.
 - **Application details:** Review full records, update statuses, edit information, or delete applications with confirmation.
-- **Company logos:** Add an optional HTTPS logo URL. Applications without a logo, or with an image that cannot load, display a default document image.
+- **Company logos:** On the Add or Edit Application screen, tap **Choose logo**, pick a photo from your camera roll, then save the application. To update an existing logo, tap **Change logo** or **Remove** and save your changes. Applications without a logo, or with an image that cannot load, display a default document image.
 - **Local persistence:** Applications remain saved on the device after closing and reopening the app.
 
 Supported statuses: Initial Interest, Applied, Interviewing, Offered, Accepted, Rejected, and Withdrawn.
@@ -18,8 +18,8 @@ Supported statuses: Initial Interest, Applied, Interviewing, Offered, Accepted, 
 | Screen | Purpose |
 | --- | --- |
 | Home | Application count, latest application, and navigation |
-| Applications | Browse, search, filter, and sort saved applications |
-| Add Application | Create an application with required-field and logo URL validation |
+| Applications | Browse, search, filter, and sort saved applications. Tap **Try again** if the saved list fails to load. |
+| Add Application | Create an application with required-field validation and an optional photo |
 | Application Details | View information, change status, and confirm deletion |
 | Edit Application | Update a saved application or cancel without saving changes |
 
@@ -34,14 +34,25 @@ Supported statuses: Initial Interest, Applied, Interviewing, Offered, Accepted, 
 
 ## Running Locally
 
-Install the project dependencies and start the Expo development server:
+From the project folder (or the extracted ZIP folder containing `package.json`), install the locked dependencies and start Expo Go mode.
 
 ```bash
-npm install
-npm start
+npm ci
+npm start -- --go
 ```
 
-Open the project with a compatible version of Expo Go on your device. The project also includes `npm run ios` and `npm run android` commands for launching through Expo.
+Connect your phone and computer to the same Wi-Fi network and use an Expo Go version compatible with SDK 58. Scan the terminal QR code with Camera on iPhone or with Expo Go on Android. On later runs, just use `npm start -- --go`.
+
+For a local iOS simulator or Android emulator, use `npm run ios` or `npm run android`.
+
+## Code Checks
+
+Run both checks from the project folder.
+
+```bash
+npm run lint
+npm run typecheck
+```
 
 ## Project Structure
 
@@ -55,7 +66,7 @@ assets/       Images, app icons, and JSON assets
 
 ## Data Storage
 
-Application records are stored locally using AsyncStorage. The app currently does not provide user accounts, cloud backup, or synchronization between devices. Adding or editing an application does not upload its details anywhere. Company logo images are requested from the URLs supplied by the user.
+Application records are stored locally using AsyncStorage. The app currently does not provide user accounts, cloud backup, or synchronization between devices. Adding or editing an application does not upload its details anywhere. Photos chosen for logos are saved on the device and work offline.
 
 ## About
 

@@ -10,10 +10,14 @@ export default function EditApplicationScreen({ id }) {
   const [error, setError] = useState(false);
   const [retry, setRetry] = useState(0);
 
-  useEffect(() => {
-    let active = true;
+  function retryLoad() {
     setLoading(true);
     setError(false);
+    setRetry((value) => value + 1);
+  }
+
+  useEffect(() => {
+    let active = true;
     getApplications().then((applications) => {
       if (active) setApplication(applications.find((item) => item.id === id) ?? null);
     }).catch(() => {
@@ -30,7 +34,7 @@ export default function EditApplicationScreen({ id }) {
     <View style={styles.container}>
       {loading ? <ActivityIndicator color="#1769D2" /> : <>
         <Text style={styles.message}>{error ? 'Could not load this application.' : 'This application is no longer available.'}</Text>
-        {error && <Pressable accessibilityRole="button" onPress={() => setRetry((value) => value + 1)} style={styles.button}><Text style={styles.link}>Try again</Text></Pressable>}
+        {error && <Pressable accessibilityRole="button" onPress={retryLoad} style={styles.button}><Text style={styles.link}>Try again</Text></Pressable>}
         <Link href="/applications" style={[styles.button, styles.link]}>Back to Applications</Link>
       </>}
     </View>

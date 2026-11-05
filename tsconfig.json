@@ -1,0 +1,9 @@
+{
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": {
+    "checkJs": true,
+    "strict": false,
+    "types": ["expo-router/build/ts-declarations/assets"]
+  },
+  "include": ["app/**/*", "screens/**/*", "components/**/*", "utils/**/*"]
+}

@@ -1,6 +1,8 @@
+import defaultCompanyImage from '../assets/images/default-company.png';
 import { useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
+import { logoUri } from '../utils/companyLogo';
 import FormIcon from './FormIcon';
 
 const statusColors = {
@@ -12,7 +14,6 @@ const statusColors = {
   Rejected: { backgroundColor: '#FFE5E5', color: '#AC3030' },
   Withdrawn: { backgroundColor: '#ECEFF4', color: '#4D5D73' },
 };
-const defaultCompanyImage = require('../assets/images/default-company.png');
 
 function CompanyLogo({ uri }) {
   const [failed, setFailed] = useState(false);
@@ -32,7 +33,7 @@ function formatDate(value) {
 }
 
 export default function ApplicationCard({ application, interactive = true }) {
-  const imageUrl = application.imageUrl?.trim() ?? '';
+  const imageUrl = logoUri(application.imageUrl) ?? '';
   const badge = statusColors[application.status] ?? statusColors.Withdrawn;
   const Container = interactive ? Pressable : View;
 
