@@ -71,13 +71,3 @@ Application records are stored locally using AsyncStorage. The app currently doe
 ## About
 
 Developed by Austin Cole for CS3720 Mobile Applications Development at the University of Wisconsin–Platteville.
-
----
-
-## Coursework Demo: Sample Applications
-
-The **Load samples** button is a supporting coursework/demo function, separate from Launchpad's main application-tracking workflow. It demonstrates fetching remote JSON with `fetch()` and `async/await` and provides fictional applications for testing the interface.
-
-The records and logos are hosted in the separate public [launchpad-sample-data repository](https://github.com/colebr11/launchpad-sample-data). The five fictional organizations are S.T.A.R. Labs, Avengers, Vought International, Wayne Enterprises, and InGen.
-
-Downloaded records are validated and saved locally alongside other applications. Repeated imports skip existing IDs and preserve edits. Deleted samples can be restored by loading them again. Loading and error feedback are shown during the import, and no personal application data is uploaded to the sample repository.

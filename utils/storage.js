@@ -43,19 +43,3 @@ export async function updateApplication(id, changes) {
 export function deleteApplication(id) {
   return mutateApplications((applications) => applications.filter((application) => application.id !== id));
 }
-
-// Merge within the write queue so simultaneous saves and imports keep every record.
-export async function importApplications(records) {
-  let added = 0;
-  const applications = await mutateApplications((saved) => {
-    const ids = new Set(saved.map((application) => application.id));
-    const incoming = records.filter((record) => {
-      if (ids.has(record.id)) return false;
-      ids.add(record.id);
-      return true;
-    });
-    added = incoming.length;
-    return [...incoming, ...saved];
-  });
-  return { applications, added };
-}
