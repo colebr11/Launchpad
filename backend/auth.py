@@ -55,7 +55,7 @@ def load_jwt_settings() -> tuple[str, timedelta]:
         raise RuntimeError("JWT_SECRET must contain at least 32 bytes.")
 
     try:
-        minutes = int(os.getenv("JWT_EXPIRE_MINUTES", "60"))
+        minutes = int(os.getenv("JWT_EXPIRE_MINUTES", "10080"))
         if minutes <= 0:
             raise ValueError
         lifetime = timedelta(minutes=minutes)
