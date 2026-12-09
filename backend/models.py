@@ -6,22 +6,10 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, SecretStr, field_validator
 
 
-class SignupRequest(BaseModel):
+class NewPasswordRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    name: str = Field(min_length=1, max_length=100)
-    email: EmailStr
     password: SecretStr = Field(min_length=8, max_length=72)
-
-    @field_validator("name", mode="before")
-    @classmethod
-    def trim_name(cls, value):
-        return value.strip() if isinstance(value, str) else value
-
-    @field_validator("email")
-    @classmethod
-    def normalize_email(cls, value: str) -> str:
-        return value.lower()
 
     @field_validator("password")
     @classmethod
@@ -33,6 +21,47 @@ class SignupRequest(BaseModel):
         if len(password.encode("utf-8")) > 72:
             raise ValueError("Password must be at most 72 UTF-8 bytes.")
         return value
+
+
+class SignupRequest(NewPasswordRequest):
+    name: str = Field(min_length=1, max_length=100)
+    email: EmailStr
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def trim_name(cls, value):
+        return value.strip() if isinstance(value, str) else value
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, value: str) -> str:
+        return value.lower()
+
+
+class CurrentPasswordRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    current_password: SecretStr = Field(min_length=1, max_length=72)
+
+    @field_validator("current_password")
+    @classmethod
+    def validate_current_password(cls, value: SecretStr) -> SecretStr:
+        if len(value.get_secret_value().encode("utf-8")) > 72:
+            raise ValueError("Password must be at most 72 UTF-8 bytes.")
+        return value
+
+
+class ChangeEmailRequest(CurrentPasswordRequest):
+    email: EmailStr
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, value: str) -> str:
+        return value.lower()
+
+
+class ChangePasswordRequest(CurrentPasswordRequest, NewPasswordRequest):
+    pass
 
 
 class UserResponse(BaseModel):

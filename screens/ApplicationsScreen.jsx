@@ -1,13 +1,16 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useContext, useMemo, useState } from 'react';
 import { ActivityIndicator, Button, FlatList, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Link, useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import FormIcon from '../components/FormIcon';
 import ApplicationCard from '../components/ApplicationCard';
-import { getApplications } from '../utils/storage';
+import { getAccountApplications } from '../utils/storage';
 import { statuses } from '../utils/applicationOptions';
 
+import { SessionTokenContext } from '../utils/session';
+
 const sortOptions = [
+  { value: 'statusDate', label: 'Last status update (newest)' },
   { value: 'added', label: 'Recently added' },
   { value: 'date', label: 'Application date (newest)' },
   { value: 'status', label: 'Status (A–Z)' },
@@ -16,11 +19,12 @@ const sortOptions = [
 const filterOptions = [{ value: 'all', label: 'All statuses' }, ...statuses.map((status) => ({ value: status, label: status }))];
 
 export default function ApplicationsScreen() {
+  const token = useContext(SessionTokenContext);
   const [applications, setApplications] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [retry, setRetry] = useState(0);
-  const [sort, setSort] = useState('added');
+  const [sort, setSort] = useState('statusDate');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [menu, setMenu] = useState(null);
@@ -34,8 +38,7 @@ export default function ApplicationsScreen() {
 
     async function loadApplications() {
       try {
-        const saved = await getApplications();
-        if (!Array.isArray(saved)) throw new Error('Invalid application list');
+        const saved = await getAccountApplications(token);
         if (active) setApplications(saved);
       } catch {
         if (active) setError(true);
@@ -48,7 +51,7 @@ export default function ApplicationsScreen() {
     return () => { active = false; };
     // The retry counter deliberately re-runs this focus effect after a failed read.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [retry]));
+  }, [token, retry]));
 
   const sortedApplications = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -58,7 +61,9 @@ export default function ApplicationsScreen() {
     );
     // Filtering preserves the order records were added in storage.
     if (sort === 'added') return sorted;
-    if (sort === 'date') {
+    if (sort === 'statusDate') {
+      sorted.sort((a, b) => b.statusDate.localeCompare(a.statusDate));
+    } else if (sort === 'date') {
       sorted.sort((a, b) => (Date.parse(b.date) || 0) - (Date.parse(a.date) || 0));
     } else {
       sorted.sort((a, b) => a.status.localeCompare(b.status));

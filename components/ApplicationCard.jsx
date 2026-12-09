@@ -2,7 +2,7 @@ import defaultCompanyImage from '../assets/images/default-company.png';
 import { useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
-import { logoUri } from '../utils/companyLogo';
+import { formatApplicationDate } from '../utils/applicationDates';
 import FormIcon from './FormIcon';
 
 const statusColors = {
@@ -27,20 +27,18 @@ function CompanyLogo({ uri }) {
   />;
 }
 
-function formatDate(value) {
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? 'Date unavailable' : date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-}
-
 export default function ApplicationCard({ application, interactive = true }) {
-  const imageUrl = logoUri(application.imageUrl) ?? '';
+  const imageUrl = application.imageUrl ?? '';
   const badge = statusColors[application.status] ?? statusColors.Withdrawn;
+  const dateLabel = application.statusDate
+    ? 'Updated ' + formatApplicationDate(application.statusDate)
+    : formatApplicationDate(application.date);
   const Container = interactive ? Pressable : View;
 
   return (
     <Container
       accessibilityRole={interactive ? 'button' : undefined}
-      accessibilityLabel={`${application.company}, ${application.position}, ${application.status}, applied ${formatDate(application.date)}`}
+      accessibilityLabel={`${application.company}, ${application.position}, ${application.status}, ${dateLabel}`}
       accessibilityHint={interactive ? 'Opens application details' : undefined}
       onPress={interactive ? () => router.push({ pathname: '/application/[id]', params: { id: application.id } }) : undefined}
       style={interactive ? ({ pressed }) => [styles.card, pressed && styles.pressed] : styles.card}
@@ -58,7 +56,7 @@ export default function ApplicationCard({ application, interactive = true }) {
         <Text style={styles.position}>{application.position}</Text>
         <View style={styles.dateRow}>
           <FormIcon name="calendar" />
-          <Text style={styles.date}>{formatDate(application.date)}</Text>
+          <Text style={styles.date}>{dateLabel}</Text>
         </View>
       </View>
       {interactive && <Text style={styles.chevron} accessible={false}>›</Text>}

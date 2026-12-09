@@ -1,25 +1,29 @@
 import defaultCompanyImage from '../assets/images/default-company.png';
-import { useState } from 'react';
-import { Alert, Image, Keyboard, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useContext, useRef, useState } from 'react';
+import { Alert, Image, Keyboard, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { Link, router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import FormIcon from '../components/FormIcon';
-import { saveApplication, updateApplication } from '../utils/storage';
+import { createAccountApplication, updateAccountApplication } from '../utils/storage';
 import * as ImagePicker from 'expo-image-picker';
-import { discardLogo, logoUri, storePickedLogo } from '../utils/companyLogo';
+import { compressPickedLogo } from '../utils/companyLogo';
+import { parseApplicationDate, toApplicationDate } from '../utils/applicationDates';
+import { SessionTokenContext } from '../utils/session';
 import { statuses } from '../utils/applicationOptions';
 
 export default function AddApplicationScreen({ initialApplication = null }) {
+  const token = useContext(SessionTokenContext);
+  const saveInProgress = useRef(false);
   const editing = initialApplication !== null;
   const [company, setCompany] = useState(initialApplication?.company ?? '');
   const [position, setPosition] = useState(initialApplication?.position ?? '');
-  const [date, setDate] = useState(() => initialApplication ? new Date(initialApplication.date) : new Date());
+  const [date, setDate] = useState(() => initialApplication ? parseApplicationDate(initialApplication.date) : new Date());
   const [status, setStatus] = useState(initialApplication?.status ?? 'Applied');
   const [imageUrl, setImageUrl] = useState(initialApplication?.imageUrl ?? '');
   const [picked, setPicked] = useState(null);
   const [previewFailed, setPreviewFailed] = useState(false);
-  const preview = picked?.uri ?? logoUri(imageUrl);
+  const preview = picked?.uri ?? imageUrl;
   const [notes, setNotes] = useState(initialApplication?.notes ?? '');
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [showStatuses, setShowStatuses] = useState(false);
@@ -33,7 +37,6 @@ export default function AddApplicationScreen({ initialApplication = null }) {
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['images'],
         quality: 0.8,
-        base64: Platform.OS === 'web',
       });
       if (!result.canceled) {
         setPicked(result.assets[0]);
@@ -51,30 +54,30 @@ export default function AddApplicationScreen({ initialApplication = null }) {
   }
 
   async function handleSave() {
-    if (saving) return;
+    if (saveInProgress.current) return;
     if (!company.trim() || !position.trim()) {
       Alert.alert('Missing information', 'Please enter the company name and position title.');
       return;
     }
+    saveInProgress.current = true;
     setSaving(true);
-    let newLogo;
     try {
-      if (picked) newLogo = await storePickedLogo(picked);
-      const fields = { company: company.trim(), position: position.trim(), date: date.toISOString(), status, notes: notes.trim(), imageUrl: newLogo ?? imageUrl };
+      const savedLogo = picked ? await compressPickedLogo(picked) : imageUrl;
+      const fields = { company: company.trim(), position: position.trim(), date: toApplicationDate(date), status, notes: notes.trim(), imageUrl: savedLogo };
       if (editing) {
-        await updateApplication(initialApplication.id, fields);
+        await updateAccountApplication(initialApplication.id, fields, token);
         router.back();
         return;
       }
-      await saveApplication({ id: Date.now().toString(), ...fields });
+      await createAccountApplication(fields, token);
       Alert.alert('Application saved', `${company.trim()} was added to your applications.`, [
         { text: 'View applications', onPress: () => router.replace('/applications') },
         { text: 'Add another', onPress: () => { setCompany(''); setPosition(''); setDate(new Date()); setStatus('Applied'); setNotes(''); removeLogo(); } },
       ]);
-    } catch {
-      if (newLogo) discardLogo(newLogo);
-      Alert.alert('Could not save', 'Please try again. Your application has not been saved.');
+    } catch (error) {
+      Alert.alert('Could not save', error instanceof Error ? error.message : 'Please try again.');
     } finally {
+      saveInProgress.current = false;
       setSaving(false);
     }
   }

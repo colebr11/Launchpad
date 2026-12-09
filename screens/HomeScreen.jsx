@@ -1,11 +1,15 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useContext, useState } from 'react';
 import { Link, router, useFocusEffect } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { getApplications } from '../utils/storage';
+import { getAccountApplications } from '../utils/storage';
 import ApplicationCard from '../components/ApplicationCard';
 
+import AccountMenu from '../components/AccountMenu';
+import { SessionTokenContext } from '../utils/session';
+
 export default function HomeScreen() {
+  const token = useContext(SessionTokenContext);
   const [applicationCount, setApplicationCount] = useState(null);
   const [latestApplication, setLatestApplication] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -18,11 +22,10 @@ export default function HomeScreen() {
 
     async function loadCount() {
       try {
-        const applications = await getApplications();
-        if (!Array.isArray(applications)) throw new Error('Invalid application list');
+        const applications = await getAccountApplications(token);
         if (active) {
           setApplicationCount(applications.length);
-          // Storage puts the most recently added application first.
+          // The API returns the most recently added application first.
           setLatestApplication(applications[0] ?? null);
         }
       } catch {
@@ -34,7 +37,7 @@ export default function HomeScreen() {
 
     loadCount();
     return () => { active = false; };
-  }, []));
+  }, [token]));
 
   const countLabel = loading ? '…' : loadError ? '—' : applicationCount;
   const summaryMessage = loading
@@ -49,7 +52,10 @@ export default function HomeScreen() {
     <SafeAreaView style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.header}>
-          <Text style={styles.brand}>🚀 Launchpad</Text>
+          <View style={styles.headerRow}>
+            <Text style={styles.brand}>🚀 Launchpad</Text>
+            <AccountMenu />
+          </View>
           <Text style={styles.student}>Austin Cole · CS3720 Mobile Applications Development</Text>
         </View>
         <View style={styles.welcome}>
@@ -99,7 +105,8 @@ const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: '#FFF8F0' },
   content: { flexGrow: 1, paddingHorizontal: 24, paddingTop: 22, paddingBottom: 24 },
   header: { marginBottom: 48 },
-  brand: { color: '#102D52', fontSize: 34, fontWeight: '800', letterSpacing: -0.8 },
+  headerRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 },
+  brand: { color: '#102D52', fontSize: 34, fontWeight: '800', letterSpacing: -0.8, flexShrink: 1 },
   student: { color: '#687A94', fontSize: 14, marginTop: 7 },
   welcome: { marginBottom: 28 },
   tagline: { color: '#102D52', fontSize: 36, fontWeight: '800', lineHeight: 39 },

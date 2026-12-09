@@ -1,73 +1,62 @@
 # Launchpad
 
-Launchpad is a mobile job application tracker built with React Native and Expo. It helps users organize their job and internship search, track progress from initial interest to an offer, and keep application details in one place.
+Launchpad is a mobile job and internship application tracker for iOS and Android. Create an account to manage applications across devices.
 
-## Features
+- **Dashboard:** See your application count and most recently added application.
+- **Applications:** Search by company or position, filter by status, and sort by status update, creation date, application date, or status. The default sort shows the latest status updates first.
+- **Application details:** Track the original application date and the last status update separately. Add notes, edit records, change statuses, and delete applications.
+- **Company logos:** Choose, replace, or remove a photo from your library. The app compresses selected images before saving them with the application.
+- **Account:** Change your email or password, log out, or delete your account. Changing your password requires signing in again on all devices. Deleting an account also deletes its applications.
 
-- **Dashboard:** See your total application count and most recently added application.
-- **Application tracking:** Save a company name, position, application date, status, and optional notes.
-- **Search, filter, and sort:** Search by company or position, filter by status, and sort by recently added, application date, or status.
-- **Application details:** Review full records, update statuses, edit information, or delete applications with confirmation.
-- **Company logos:** On the Add or Edit Application screen, tap **Choose logo**, pick a photo from your camera roll, then save the application. To update an existing logo, tap **Change logo** or **Remove** and save your changes. Applications without a logo, or with an image that cannot load, display a default document image.
-- **Local persistence:** Applications remain saved on the device after closing and reopening the app.
+## Run the mobile app
 
-Supported statuses: Initial Interest, Applied, Interviewing, Offered, Accepted, Rejected, and Withdrawn.
-
-## Screens
-
-| Screen | Purpose |
-| --- | --- |
-| Home | Application count, latest application, and navigation |
-| Applications | Browse, search, filter, and sort saved applications. Tap **Try again** if the saved list fails to load. |
-| Add Application | Create an application with required-field validation and an optional photo |
-| Application Details | View information, change status, and confirm deletion |
-| Edit Application | Update a saved application or cancel without saving changes |
-
-## Technology
-
-- React Native with JavaScript and JSX
-- Expo SDK 58
-- Expo Router for navigation
-- React hooks for state and screen updates
-- AsyncStorage for on-device persistence
-- React Native StyleSheet and reusable components for the interface
-
-## Running Locally
-
-From the project folder (or the extracted ZIP folder containing `package.json`), install the locked dependencies and start Expo Go mode.
+From the project folder, use Node.js and an Expo Go version compatible with Expo SDK 58.
 
 ```bash
 npm ci
 npm start -- --go
 ```
 
-Connect your phone and computer to the same Wi-Fi network and use an Expo Go version compatible with SDK 58. Scan the terminal QR code with Camera on iPhone or with Expo Go on Android. On later runs, just use `npm start -- --go`.
+Scan the QR code with Camera on iPhone or Expo Go on Android. If the phone cannot connect over your local network, run `npm start -- --go --tunnel`.
 
-For a local iOS simulator or Android emulator, use `npm run ios` or `npm run android`.
+The app uses [Launchpad’s hosted FastAPI service](https://launchpad-api-uaib.onrender.com/docs). Create an account and log in to start tracking applications. A new account starts with an empty list.
 
-## Code Checks
+## Run the backend locally
 
-Run both checks from the project folder.
+Use Python 3.12 and a MongoDB Atlas database named `launchpad` with `users` and `applications` collections. The database connection must support transactions for account deletion and application creation.
+
+```bash
+python3 -m venv backend/.venv
+source backend/.venv/bin/activate
+python -m pip install -r backend/requirements.txt
+cp -n backend/.env.example backend/.env
+```
+
+Set `MONGODB_URI` and a random `JWT_SECRET` of at least 32 bytes in `backend/.env`. Keep those values private. The default token lifetime is seven days.
+
+```bash
+python -m uvicorn backend.main:app --reload
+```
+
+The local API docs are at [localhost:8000/docs](http://127.0.0.1:8000/docs). To point the mobile app at a different API during development, set the base URL in `utils/api.js` to an address reachable from your device.
+
+## How data is stored
+
+FastAPI validates requests and uses the account ID from the signed JWT to scope each application operation. MongoDB Atlas stores user accounts and applications, including compressed logos. Passwords are hashed with bcrypt. Expo SecureStore stores the session token on the device.
+
+## Project layout and checks
+
+| Path | Contents |
+| --- | --- |
+| `app/` | Expo Router routes and session guards |
+| `screens/` and `components/` | Screens and shared UI |
+| `utils/` | API requests, session storage, date formatting, and logo compression |
+| `backend/` | FastAPI routes, validation models, and MongoDB setup |
+| `assets/` | App icons and the default company image |
 
 ```bash
 npm run lint
 npm run typecheck
 ```
-
-## Project Structure
-
-```text
-app/          Expo Router routes and navigation layout
-screens/      Screen implementations
-components/   Reusable application cards and interface elements
-utils/        Storage, validation, and data helpers
-assets/       Images, app icons, and JSON assets
-```
-
-## Data Storage
-
-Application records are stored locally using AsyncStorage. The app currently does not provide user accounts, cloud backup, or synchronization between devices. Adding or editing an application does not upload its details anywhere. Photos chosen for logos are saved on the device and work offline.
-
-## About
 
 Developed by Austin Cole for CS3720 Mobile Applications Development at the University of Wisconsin–Platteville.

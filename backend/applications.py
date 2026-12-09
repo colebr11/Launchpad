@@ -66,10 +66,20 @@ async def create_application(
     document["created_at"] = now
     document["status_date"] = now.date().isoformat()
 
-    try:
-        result = await request.app.state.database.applications.insert_one(
-            document
+    database = request.app.state.database
+
+    async def insert_application(session):
+        # Write the owner in this transaction so account deletion serializes with creation.
+        owner = await database.users.update_one(
+            {"_id": user["_id"]}, {"$inc": {"application_write_version": 1}}, session=session
         )
+        if not owner.matched_count:
+            raise HTTPException(status_code=401, detail="Account no longer exists.", headers={"WWW-Authenticate": "Bearer"})
+        return await database.applications.insert_one(document, session=session)
+
+    try:
+        async with database.client.start_session() as session:
+            result = await session.with_transaction(insert_application)
 
         document["_id"] = result.inserted_id
 

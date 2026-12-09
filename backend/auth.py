@@ -6,12 +6,15 @@ from datetime import datetime, timedelta, timezone
 import bcrypt
 import jwt
 from bson import ObjectId
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pymongo.errors import DuplicateKeyError, PyMongoError
 from starlette.concurrency import run_in_threadpool
 
-from .models import LoginRequest, SignupRequest, TokenResponse, UserResponse
+from .models import (
+    ChangeEmailRequest, ChangePasswordRequest, CurrentPasswordRequest, LoginRequest,
+    SignupRequest, TokenResponse, UserResponse,
+)
 
 router = APIRouter(tags=["Authentication"])
 
@@ -66,11 +69,12 @@ def load_jwt_settings() -> tuple[str, timedelta]:
     return secret, lifetime
 
 
-def create_access_token(user_id: str, secret: str, lifetime: timedelta) -> str:
+def create_access_token(user_id: str, secret: str, lifetime: timedelta, version: int = 0) -> str:
     expiration = datetime.now(timezone.utc) + lifetime
 
     payload = {
         "sub": user_id,
+        "version": version,
         "exp": expiration,
     }
 
@@ -112,7 +116,8 @@ async def login(account: LoginRequest, request: Request) -> TokenResponse:
         )
 
     token = create_access_token(
-        str(user["_id"]), request.app.state.jwt_secret, request.app.state.jwt_lifetime
+        str(user["_id"]), request.app.state.jwt_secret, request.app.state.jwt_lifetime,
+        user.get("session_version", 0),
     )
 
     return TokenResponse(access_token=token)
@@ -157,7 +162,77 @@ async def get_current_user(
             detail="Unable to verify authentication.",
         ) from None
 
-    if user is None:
+    if user is None or payload.get("version", 0) != user.get("session_version", 0):
         raise unauthorized
 
     return user
+
+
+async def confirm_current_password(account: CurrentPasswordRequest, user: dict) -> dict:
+    valid_password = await run_in_threadpool(
+        bcrypt.checkpw,
+        account.current_password.get_secret_value().encode("utf-8"),
+        user["password_hash"].encode("utf-8"),
+    )
+    if not valid_password:
+        raise HTTPException(status_code=403, detail="Current password is incorrect.")
+    return {"_id": user["_id"], "password_hash": user["password_hash"]}
+
+
+@router.put("/account/email", status_code=204)
+async def change_email(
+    account: ChangeEmailRequest, request: Request, user: dict = Depends(get_current_user),
+):
+    query = await confirm_current_password(account, user)
+    try:
+        result = await request.app.state.database.users.update_one(query, {"$set": {"email": str(account.email)}})
+    except DuplicateKeyError:
+        raise HTTPException(status_code=409, detail="An account with this email already exists.") from None
+    except PyMongoError:
+        raise HTTPException(status_code=503, detail="Could not confirm the email change.") from None
+
+    if not result.matched_count:
+        raise HTTPException(status_code=409, detail="Your account changed. Please sign in again.")
+    return Response(status_code=204)
+
+
+@router.put("/account/password", status_code=204)
+async def change_password(
+    account: ChangePasswordRequest, request: Request, user: dict = Depends(get_current_user),
+):
+    query = await confirm_current_password(account, user)
+    password_hash = await run_in_threadpool(
+        bcrypt.hashpw, account.password.get_secret_value().encode("utf-8"), bcrypt.gensalt()
+    )
+    try:
+        result = await request.app.state.database.users.update_one(
+            query, {"$set": {"password_hash": password_hash.decode("utf-8")}, "$inc": {"session_version": 1}}
+        )
+    except PyMongoError:
+        raise HTTPException(status_code=503, detail="Could not confirm the password change.") from None
+
+    if not result.matched_count:
+        raise HTTPException(status_code=409, detail="Your account changed. Please sign in again.")
+    return Response(status_code=204)
+
+
+@router.delete("/account", status_code=204)
+async def delete_account(
+    account: CurrentPasswordRequest, request: Request, user: dict = Depends(get_current_user),
+):
+    query = await confirm_current_password(account, user)
+    database = request.app.state.database
+
+    async def remove_account(session):
+        result = await database.users.delete_one(query, session=session)
+        if not result.deleted_count:
+            raise HTTPException(status_code=409, detail="Your account changed. Please sign in again.")
+        await database.applications.delete_many({"user_id": user["_id"]}, session=session)
+
+    try:
+        async with database.client.start_session() as session:
+            await session.with_transaction(remove_account)
+    except PyMongoError:
+        raise HTTPException(status_code=503, detail="Could not confirm account deletion.") from None
+
+    return Response(status_code=204)

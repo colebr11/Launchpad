@@ -1,10 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Link } from 'expo-router';
 import AddApplicationScreen from './AddApplicationScreen';
-import { getApplications } from '../utils/storage';
+import { getAccountApplication } from '../utils/storage';
+
+import { SessionTokenContext } from '../utils/session';
 
 export default function EditApplicationScreen({ id }) {
+  const token = useContext(SessionTokenContext);
   const [application, setApplication] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -18,15 +21,15 @@ export default function EditApplicationScreen({ id }) {
 
   useEffect(() => {
     let active = true;
-    getApplications().then((applications) => {
-      if (active) setApplication(applications.find((item) => item.id === id) ?? null);
+    getAccountApplication(id, token).then((record) => {
+      if (active) setApplication(record);
     }).catch(() => {
       if (active) setError(true);
     }).finally(() => {
       if (active) setLoading(false);
     });
     return () => { active = false; };
-  }, [id, retry]);
+  }, [id, token, retry]);
 
   if (!loading && !error && application) return <AddApplicationScreen initialApplication={application} />;
 

@@ -1,45 +1,66 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { ApiError, apiRequest } from './api';
 
-import { discardLogo } from './companyLogo';
+/** @param {string} token */
+export async function getAccountApplications(token) {
+  if (!token?.trim()) throw new ApiError('Log in to view your applications.', 401);
 
-const APPLICATIONS_KEY = 'launchpad.applications';
-let pendingWrite = Promise.resolve();
-
-// Serialize read-modify-write operations so overlapping saves cannot lose records.
-function mutateApplications(change) {
-  const operation = pendingWrite.then(async () => {
-    const applications = await getApplications();
-    const updated = change(applications);
-    await AsyncStorage.setItem(APPLICATIONS_KEY, JSON.stringify(updated));
-    const retained = new Set(updated.map((record) => record.imageUrl));
-    for (const record of applications) {
-      if (record.imageUrl && !retained.has(record.imageUrl)) discardLogo(record.imageUrl);
-    }
-    return updated;
-  });
-  pendingWrite = operation.catch(() => {});
-  return operation;
-}
-
-export async function getApplications() {
-  const stored = await AsyncStorage.getItem(APPLICATIONS_KEY);
-  const applications = stored ? JSON.parse(stored) : [];
+  const applications = await apiRequest('/applications', { token });
   if (!Array.isArray(applications)) throw new Error('Invalid application list');
-  return applications;
+
+  return applications.map(toAccountApplication);
 }
 
-export function saveApplication(application) {
-  return mutateApplications((applications) => [application, ...applications]);
+/** @param {string} id
+ * @param {string} token
+ */
+export async function getAccountApplication(id, token) {
+  if (!token?.trim()) throw new ApiError('Log in to view your applications.', 401);
+  if (!id) return null;
+
+  try {
+    return toAccountApplication(await apiRequest('/applications/' + encodeURIComponent(id), { token }));
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return null;
+    throw error;
+  }
 }
 
-export async function updateApplication(id, changes) {
-  const updated = await mutateApplications((applications) => {
-    if (!applications.some((application) => application.id === id)) throw new Error('Application not found');
-    return applications.map((application) => application.id === id ? { ...application, ...changes, id } : application);
+function toAccountApplication({ id, company, position, status, notes, application_date, status_date, created_at, logo_url }) {
+  return {
+    id,
+    company,
+    position,
+    status,
+    notes,
+    date: application_date,
+    statusDate: status_date,
+    createdAt: created_at,
+    imageUrl: logo_url,
+  };
+}
+
+export function createAccountApplication(application, token) {
+  return writeAccountApplication('/applications', 'POST', application, token);
+}
+
+export function updateAccountApplication(id, application, token) {
+  return writeAccountApplication('/applications/' + encodeURIComponent(id), 'PUT', application, token);
+}
+
+export async function deleteAccountApplication(id, token) {
+  if (!token?.trim()) throw new ApiError('Log in to delete your application.', 401);
+
+  await apiRequest('/applications/' + encodeURIComponent(id), { method: 'DELETE', token });
+}
+
+async function writeAccountApplication(path, method, application, token) {
+  if (!token?.trim()) throw new ApiError('Log in to save your application.', 401);
+
+  const { company, position, date, status, notes, imageUrl } = application;
+  const record = await apiRequest(path, {
+    method,
+    token,
+    body: { company, position, application_date: date, status, notes, logo_url: imageUrl },
   });
-  return updated.find((application) => application.id === id);
-}
-
-export function deleteApplication(id) {
-  return mutateApplications((applications) => applications.filter((application) => application.id !== id));
+  return toAccountApplication(record);
 }

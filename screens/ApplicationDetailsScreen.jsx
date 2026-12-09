@@ -1,17 +1,21 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useContext, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Link, router, useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { formatApplicationDate } from '../utils/applicationDates';
 import ApplicationCard from '../components/ApplicationCard';
 import FormIcon from '../components/FormIcon';
-import { deleteApplication, getApplications, updateApplication } from '../utils/storage';
+import { deleteAccountApplication, getAccountApplication, updateAccountApplication } from '../utils/storage';
 import { statuses } from '../utils/applicationOptions';
+import { SessionTokenContext } from '../utils/session';
 
 export default function ApplicationDetailsScreen({ id }) {
+  const token = useContext(SessionTokenContext);
   const [application, setApplication] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [retry, setRetry] = useState(0);
+
   const [showStatuses, setShowStatuses] = useState(false);
   const [busy, setBusy] = useState(false);
   const saving = useRef(false);
@@ -20,8 +24,8 @@ export default function ApplicationDetailsScreen({ id }) {
     let active = true;
     setLoading(true);
     setError(false);
-    getApplications().then((applications) => {
-      if (active) setApplication(applications.find((item) => item.id === id) ?? null);
+    getAccountApplication(id, token).then((record) => {
+      if (active) setApplication(record);
     }).catch(() => {
       if (active) setError(true);
     }).finally(() => {
@@ -30,7 +34,7 @@ export default function ApplicationDetailsScreen({ id }) {
     return () => { active = false; };
     // The retry counter deliberately re-runs this focus effect after a failed read.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, retry]));
+  }, [id, token, retry]));
 
   async function changeStatus(status) {
     if (saving.current) return;
@@ -38,11 +42,11 @@ export default function ApplicationDetailsScreen({ id }) {
     saving.current = true;
     setBusy(true);
     try {
-      const updated = await updateApplication(id, { status });
+      const updated = await updateAccountApplication(id, { ...application, status }, token);
       setApplication(updated);
       setShowStatuses(false);
     } catch {
-      Alert.alert('Could not update status', 'Your previous status has been kept. Please try again.');
+      Alert.alert('Could not update status', 'Refresh the application before trying again.');
     } finally {
       saving.current = false;
       setBusy(false);
@@ -58,10 +62,10 @@ export default function ApplicationDetailsScreen({ id }) {
         saving.current = true;
         setBusy(true);
         try {
-          await deleteApplication(id);
+          await deleteAccountApplication(id, token);
           router.replace('/applications');
         } catch {
-          Alert.alert('Could not delete', 'Your application has not been deleted. Please try again.');
+          Alert.alert('Could not delete', 'Refresh your applications before trying again.');
         } finally {
           saving.current = false;
           setBusy(false);
@@ -93,7 +97,8 @@ export default function ApplicationDetailsScreen({ id }) {
             <Text style={styles.title}>Application Details</Text>
             <DetailRow icon="briefcase" label="Position Title" value={application.position} />
             <DetailRow icon="building" label="Company" value={application.company} />
-            <DetailRow icon="calendar" label="Application Date" value={new Date(application.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} />
+            <DetailRow icon="calendar" label="Application Date" value={formatApplicationDate(application.date)} />
+            <DetailRow icon="calendar" label="Last Status Update" value={formatApplicationDate(application.statusDate)} />
           </View>
           <View style={styles.section}>
             <Text style={styles.title}>Notes</Text>
@@ -155,6 +160,10 @@ const styles = StyleSheet.create({
   editText: { color: '#1769D2', fontSize: 14, fontWeight: '700', textAlign: 'center' },
   deleteButton: { borderColor: '#D95353', backgroundColor: '#FFF6F6' },
   deleteText: { color: '#B42323', fontSize: 14, fontWeight: '700', textAlign: 'center' },
+  backdrop: { flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.3)', justifyContent: 'center', padding: 24 },
+  menu: { maxHeight: '80%', backgroundColor: '#FFFFFF', borderRadius: 18, padding: 20 },
+  option: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#EEF1F4' },
+  optionText: { color: '#344054', fontSize: 16, flex: 1 },
   disabled: { opacity: 0.6 },
   messageCard: { backgroundColor: '#FFFFFF', borderRadius: 16, alignItems: 'center', padding: 24 },
   message: { color: '#687A94', fontSize: 14, lineHeight: 21, marginTop: 10 },
@@ -163,8 +172,4 @@ const styles = StyleSheet.create({
   tab: { paddingHorizontal: 16, paddingVertical: 14 },
   tabText: { color: '#687A94', fontSize: 13 },
   tabActiveText: { color: '#1769D2', fontSize: 13, fontWeight: '700' },
-  backdrop: { flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.3)', justifyContent: 'center', padding: 24 },
-  menu: { maxHeight: '80%', backgroundColor: '#FFFFFF', borderRadius: 18, padding: 20 },
-  option: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#EEF1F4' },
-  optionText: { color: '#344054', fontSize: 16, flex: 1 },
 });
