@@ -1,9 +1,11 @@
+import { webContentWidth } from '../utils/webLayout';
 import defaultCompanyImage from '../assets/images/default-company.png';
 import { useContext, useRef, useState } from 'react';
-import { Alert, Image, Keyboard, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import DateTimePicker from '@react-native-community/datetimepicker';
+import { Image, Keyboard, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import ApplicationDateField from '../components/ApplicationDateField';
 import { Link, router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useApplicationDialogs } from '../components/ApplicationDialogs';
 import FormIcon from '../components/FormIcon';
 import { createAccountApplication, updateAccountApplication } from '../utils/storage';
 import * as ImagePicker from 'expo-image-picker';
@@ -13,6 +15,7 @@ import { SessionTokenContext } from '../utils/session';
 import { statuses } from '../utils/applicationOptions';
 
 export default function AddApplicationScreen({ initialApplication = null }) {
+  const { showDialog, dialog } = useApplicationDialogs();
   const token = useContext(SessionTokenContext);
   const saveInProgress = useRef(false);
   const editing = initialApplication !== null;
@@ -25,11 +28,8 @@ export default function AddApplicationScreen({ initialApplication = null }) {
   const [previewFailed, setPreviewFailed] = useState(false);
   const preview = picked?.uri ?? imageUrl;
   const [notes, setNotes] = useState(initialApplication?.notes ?? '');
-  const [showDatePicker, setShowDatePicker] = useState(false);
   const [showStatuses, setShowStatuses] = useState(false);
   const [saving, setSaving] = useState(false);
-
-  const formattedDate = date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 
   async function chooseLogo() {
     Keyboard.dismiss();
@@ -43,7 +43,7 @@ export default function AddApplicationScreen({ initialApplication = null }) {
         setPreviewFailed(false);
       }
     } catch {
-      Alert.alert('Could not open photos', 'Please try choosing the image again.');
+      showDialog('Could not open photos', 'Please try choosing the image again.');
     }
   }
 
@@ -56,7 +56,7 @@ export default function AddApplicationScreen({ initialApplication = null }) {
   async function handleSave() {
     if (saveInProgress.current) return;
     if (!company.trim() || !position.trim()) {
-      Alert.alert('Missing information', 'Please enter the company name and position title.');
+      showDialog('Missing information', 'Please enter the company name and position title.');
       return;
     }
     saveInProgress.current = true;
@@ -70,12 +70,12 @@ export default function AddApplicationScreen({ initialApplication = null }) {
         return;
       }
       await createAccountApplication(fields, token);
-      Alert.alert('Application saved', `${company.trim()} was added to your applications.`, [
+      showDialog('Application saved', `${company.trim()} was added to your applications.`, [
         { text: 'View applications', onPress: () => router.replace('/applications') },
         { text: 'Add another', onPress: () => { setCompany(''); setPosition(''); setDate(new Date()); setStatus('Applied'); setNotes(''); removeLogo(); } },
       ]);
     } catch (error) {
-      Alert.alert('Could not save', error instanceof Error ? error.message : 'Please try again.');
+      showDialog('Could not save', error instanceof Error ? error.message : 'Please try again.');
     } finally {
       saveInProgress.current = false;
       setSaving(false);
@@ -87,7 +87,7 @@ export default function AddApplicationScreen({ initialApplication = null }) {
       <ScrollView
         style={{ flex: 1 }}
         automaticallyAdjustKeyboardInsets
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, webContentWidth(720)]}
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.heading}>
@@ -107,10 +107,7 @@ export default function AddApplicationScreen({ initialApplication = null }) {
           <InputWithIcon icon="briefcase" value={position} onChangeText={setPosition} placeholder="e.g. Software Engineering Intern" returnKeyType="next" underlineColorAndroid="transparent" />
 
           <FieldLabel label="Application Date" />
-          <Pressable onPress={() => setShowDatePicker(true)} style={styles.selectInput} accessibilityRole="button">
-            <FormIcon name="calendar" /><Text style={styles.fieldValue}>{formattedDate}</Text><FormIcon name="calendar" />
-          </Pressable>
-          {showDatePicker && <DateTimePicker value={date} mode="date" display="default" maximumDate={new Date()} onChange={(_, selected) => { setShowDatePicker(false); if (selected) setDate(selected); }} />}
+          <ApplicationDateField date={date} onChange={setDate} disabled={saving} />
 
           <FieldLabel label="Application Status" />
           <Pressable onPress={() => setShowStatuses(true)} style={styles.selectInput} accessibilityRole="button">
@@ -132,7 +129,7 @@ export default function AddApplicationScreen({ initialApplication = null }) {
             </Pressable>}
           </View>
 
-          <Pressable onPress={handleSave} disabled={saving} style={[styles.saveButton, saving && styles.disabledButton]}>
+          <Pressable accessibilityRole="button" onPress={handleSave} disabled={saving} style={[styles.saveButton, saving && styles.disabledButton]}>
             <Text style={styles.saveLabel}>{saving ? 'Saving…' : editing ? 'Save Changes' : 'Save Application'}</Text>
           </Pressable>
           {editing && <Pressable accessibilityRole="button" disabled={saving} onPress={() => router.back()} style={styles.cancelButton}><Text style={styles.selectedStatus}>Cancel</Text></Pressable>}
@@ -150,6 +147,7 @@ export default function AddApplicationScreen({ initialApplication = null }) {
           </View>
         </Pressable>
       </Modal>
+      {dialog}
     </SafeAreaView>
   );
 }

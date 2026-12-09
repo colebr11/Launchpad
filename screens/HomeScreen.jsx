@@ -1,3 +1,4 @@
+import { webContentWidth } from '../utils/webLayout';
 import { useCallback, useContext, useState } from 'react';
 import { Link, router, useFocusEffect } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -50,7 +51,7 @@ export default function HomeScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={[styles.content, webContentWidth(960)]}>
         <View style={styles.header}>
           <View style={styles.headerRow}>
             <Text style={styles.brand}>🚀 Launchpad</Text>

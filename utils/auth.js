@@ -1,5 +1,5 @@
-import * as SecureStore from 'expo-secure-store';
 import { ApiError, apiRequest } from './api';
+import { readSessionToken, removeSessionToken, writeSessionToken } from './sessionStorage';
 
 const SESSION_KEY = 'launchpad.session-token';
 
@@ -18,12 +18,12 @@ export async function login({ email, password }) {
   if (typeof token !== 'string' || !token.trim()) {
     throw new ApiError('The server did not return a session token. Please try again.', 200);
   }
-  await SecureStore.setItemAsync(SESSION_KEY, token);
+  await writeSessionToken(SESSION_KEY, token);
   return token;
 }
 
 export async function restoreSession() {
-  const token = await SecureStore.getItemAsync(SESSION_KEY);
+  const token = await readSessionToken(SESSION_KEY);
   if (!token) return null;
 
   try {
@@ -37,7 +37,7 @@ export async function restoreSession() {
 }
 
 export function logout() {
-  return SecureStore.deleteItemAsync(SESSION_KEY);
+  return removeSessionToken(SESSION_KEY);
 }
 
 export function changeEmail(email, currentPassword, token) {

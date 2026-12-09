@@ -1,4 +1,4 @@
-const API_BASE_URL = 'https://launchpad-api-uaib.onrender.com';
+const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'https://launchpad-api-uaib.onrender.com';
 const REQUEST_TIMEOUT_MS = 75_000;
 
 export class ApiError extends Error {

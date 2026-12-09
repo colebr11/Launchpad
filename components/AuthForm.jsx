@@ -1,3 +1,4 @@
+import { webContentWidth } from '../utils/webLayout';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -6,7 +7,7 @@ export function AuthForm({ title, subtitle, children, footer }) {
   return (
     <SafeAreaView style={authStyles.screen} edges={['left', 'right', 'bottom']}>
       <KeyboardAvoidingView style={authStyles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={authStyles.content}>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[authStyles.content, webContentWidth(520)]}>
           <Text accessibilityRole="header" style={authStyles.title}>{title}</Text>
           <Text style={authStyles.subtitle}>{subtitle}</Text>
 

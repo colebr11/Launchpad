@@ -1,15 +1,18 @@
+import { webContentWidth } from '../utils/webLayout';
 import { useCallback, useContext, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Link, router, useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { formatApplicationDate } from '../utils/applicationDates';
 import ApplicationCard from '../components/ApplicationCard';
+import { useApplicationDialogs } from '../components/ApplicationDialogs';
 import FormIcon from '../components/FormIcon';
 import { deleteAccountApplication, getAccountApplication, updateAccountApplication } from '../utils/storage';
 import { statuses } from '../utils/applicationOptions';
 import { SessionTokenContext } from '../utils/session';
 
 export default function ApplicationDetailsScreen({ id }) {
+  const { showDialog, dialog } = useApplicationDialogs();
   const token = useContext(SessionTokenContext);
   const [application, setApplication] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -46,7 +49,7 @@ export default function ApplicationDetailsScreen({ id }) {
       setApplication(updated);
       setShowStatuses(false);
     } catch {
-      Alert.alert('Could not update status', 'Refresh the application before trying again.');
+      showDialog('Could not update status', 'Refresh the application before trying again.');
     } finally {
       saving.current = false;
       setBusy(false);
@@ -55,7 +58,7 @@ export default function ApplicationDetailsScreen({ id }) {
 
   function confirmDelete() {
     if (saving.current) return;
-    Alert.alert('Delete application?', `Delete your ${application.position} application at ${application.company}? This cannot be undone.`, [
+    showDialog('Delete application?', `Delete your ${application.position} application at ${application.company}? This cannot be undone.`, [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Delete', style: 'destructive', onPress: async () => {
         if (saving.current) return;
@@ -65,7 +68,7 @@ export default function ApplicationDetailsScreen({ id }) {
           await deleteAccountApplication(id, token);
           router.replace('/applications');
         } catch {
-          Alert.alert('Could not delete', 'Refresh your applications before trying again.');
+          showDialog('Could not delete', 'Refresh your applications before trying again.');
         } finally {
           saving.current = false;
           setBusy(false);
@@ -76,7 +79,7 @@ export default function ApplicationDetailsScreen({ id }) {
 
   return (
     <SafeAreaView style={styles.screen} edges={['left', 'right']}>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={[styles.content, webContentWidth(720)]}>
         {loading ? <View style={styles.messageCard}><ActivityIndicator color="#1769D2" /><Text style={styles.message}>Loading application…</Text></View> : error || !application ? (
           <View style={styles.messageCard}>
             <Text style={styles.title}>{error ? 'Could not load application' : 'Application not found'}</Text>
@@ -135,6 +138,7 @@ export default function ApplicationDetailsScreen({ id }) {
           </View>
         </View>
       </Modal>
+      {dialog}
     </SafeAreaView>
   );
 }

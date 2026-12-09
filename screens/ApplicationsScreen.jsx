@@ -1,3 +1,4 @@
+import { webContentWidth } from '../utils/webLayout';
 import { useCallback, useContext, useMemo, useState } from 'react';
 import { ActivityIndicator, Button, FlatList, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Link, useFocusEffect } from 'expo-router';
@@ -77,7 +78,7 @@ export default function ApplicationsScreen() {
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         style={styles.list}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, webContentWidth(960)]}
         data={loading || error ? [] : sortedApplications}
         keyExtractor={(item) => item.id}
         renderItem={({ item }) => <ApplicationCard application={item} />}
