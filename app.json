@@ -1,13 +1,15 @@
 {
   "expo": {
-    "name": "JobAppTracker",
+    "name": "Launchpad",
     "slug": "JobAppTracker",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.austincole.launchpad",
+      "icon": "./assets/ios-icon.png"
     },
     "android": {
       "adaptiveIcon": {
